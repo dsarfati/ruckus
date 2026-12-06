@@ -30,7 +30,7 @@ if (process.argv.includes('--ports')) {
       vite = await devShell(settings);
     } else {
       await access(join(root, 'dist/index.html')).catch(() => {
-        throw new Error('Shell build missing. Run npm run build before npm start.');
+        throw new Error('Shell build missing. Run npm start to build and serve it.');
       });
     }
     for (const [index, [name, origin, handler]] of services.entries()) {
@@ -46,6 +46,7 @@ if (process.argv.includes('--ports')) {
     for (const [index, [name, origin]] of services.entries()) {
       console.log(`${name.padEnd(5)} ${origin} (bound to ${host}:${ports[index]})`);
     }
+    console.log(`Data  ${settings.dataset}`);
     if (settings.logEvents) console.log('Browser event logging is enabled.');
     process.once('SIGINT', () => void stop());
     process.once('SIGTERM', () => void stop());

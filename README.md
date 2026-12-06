@@ -13,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-Open the printed **Shell** URL in Codex’s built-in browser. `npm run dev` starts the three services and applies React and CSS edits to the open shell via Vite Fast Refresh. Browser navigation and game delivery still use the same origins across restarts. Changes to server modules restart the services. A server restart clears lab selections, attempts, and scores. Use `npm start` to serve an existing build without watchers.
+Open the printed **Shell** URL in Codex’s built-in browser. `npm run dev` starts the three services and applies React and CSS edits to the open shell via Vite Fast Refresh. Browser navigation and game delivery still use the same origins across restarts. Changes to server modules restart the services. A server restart clears lab selections, attempts, and scores. Run `npm start` to build and launch all three services without development watchers. Use `npm run serve` to reuse an existing build.
 
 ```sh
 npm run ports
@@ -33,16 +33,30 @@ Browser URLs are injected when the servers run. If you already have private forw
 
 Append `?lab=1` to the loopback shell URL to show the edition switcher. Run `RUCKUS_TRACE=1 npm run dev` to print player and API events as JSON lines in the terminal. Logging is opt-in and available on loopback only. For the edition manifest, request `/api/today` on the printed API origin.
 
-Fast Refresh uses a WebSocket on the shell port for development edits. A remote development proxy must forward upgrades on that origin. Use `npm run build` followed by `npm start` to verify the production bundle and cold and warm transfers.
+Fast Refresh uses a WebSocket on the shell port for development edits. A remote development proxy must forward upgrades on that origin. Use `npm start` to verify the production bundle and cold and warm transfers.
+
+## Preview sample data
+
+Start a separate lab with a seeded dataset:
+
+```sh
+RUCKUS_DATASET=sample RUCKUS_BASE_PORT=33672 npm run dev
+```
+
+Open the printed shell URL in Codex’s built-in browser. The API seeds ten days of calendar results and an example leaderboard. Your current edition starts with all three attempts available. Ranked play works through the usual API and updates only that server’s in-memory data. The default dataset is `live`. Choose a free port range if running both servers side by side. Use `?lab=1` on either local instance to select a published placeholder as today’s edition.
 
 ## Verify in the built-in browser
 
-1. Open the shell with `?lab=1`. Confirm that it lists Red, Blue and Green Room and shows one as today’s challenge. The `/api/today` response contains the pinned URLs, versions, rules, and edition timestamps.
-2. In the browser’s network view, check that the initial shell makes no requests to the game origin. Set **Lab edition** to Red Room, start ranked play, and tap the circle twice. Select **Finish game**. The shell should show 200 points, two attempts left, and a leaderboard entry for your guest. With `RUCKUS_TRACE=1`, the terminal log should show `READY → POST /api/attempts → START → COMPLETE → POST .../complete → DISPOSED`.
-3. Play Red Room again and finish after one hit. The leaderboard should keep 200. Start a third run and use **Back to arcade** or Escape. The slot is consumed and ranked play is disabled. Practice should still work and leave the leaderboard and attempt count alone. Inspect the browser to confirm that the closed player has no iframe left.
-4. Select Blue Room, reload the page, and confirm the game and fresh attempt count. Its blue canvas awards 150 points per hit. Select Green Room and score five hits for 1,000 points on the green canvas. Try a prior edition in **Your play calendar** and confirm that it is unranked.
+For a second game type, select **Puddle Puck · v2.0.0** with the lab selector. The current moves the puck one lane in the displayed direction. Tap an aim pad or focus the canvas and press 1, 2, or 3. Six shots end the run automatically. A clean goal scores 180, an adjacent landing scores 60, and a miss scores zero.
+
+See the [Phaser game standards](docs/phaser-standards.md) for the rendering contract, diagnostic measurements, and release checklist.
+
+1. Open the shell with `?lab=1`. Confirm that it shows today’s challenge and that the lab selector lists the published releases. The `/api/today` response contains the pinned URLs, versions, rules, and edition timestamps.
+2. In the browser’s network view, check that the initial shell makes no requests to the game origin. Set **Lab edition** to Red Room, start ranked play, and tap the circle twice. Select **Finish game**. The shell should show 200 points, 1 of 3 attempts used, and a leaderboard entry for your guest. With `RUCKUS_TRACE=1`, the terminal log should show `READY → POST /api/attempts → START → COMPLETE → POST .../complete → DISPOSED`.
+3. Play Red Room again and finish after one hit. The leaderboard should keep 200. Start a third run and use **Back to arcade** or Escape. The slot is consumed, and the daily card replaces **Let’s play** with a summary showing both scores, the best score, and the exited attempt. Inspect the browser to confirm that the closed player has no iframe left.
+4. Select Blue Room, reload the page, and confirm the game and fresh attempt count. Its blue canvas awards 150 points per hit. Select Green Room and score five hits for 1,000 points on the green canvas. Confirm that past results appear in **Your play calendar**.
 5. On a fresh cache, play a release and check that only its scene and shared dependencies load. Repeat the same release with caching enabled. The terminal log shows compressed resource payload bytes and total transferred bytes (including headers), with zero transferred bytes for cached entries when the browser reports them. This uses the browser’s Resource Timing API.
-6. To verify a failed download, publish Gold Room as described below, move its `game.mjs` aside temporarily before the browser requests it, then try ranked Gold Room. Loading fails and all three attempts remain. Restore the file and retry.
+6. To verify a failed download, choose a release and click **Test failed download** in the local lab controls, then try ranked play. The missing module should produce an error, with **0 of 3 attempts used**. Click **Set as today** to restore the selected release and retry.
 
 ## Publish a game while the shell is running
 
@@ -53,9 +67,9 @@ npm run publish:demo
 shasum -a 256 dist/index.html dist/assets/*
 ```
 
-Reload the catalog. Gold Room now appears and can be selected or played for 250 points per hit. The shell hashes should match. To remove the demo, pick a different lab edition, then run `npm run publish:demo -- --remove`.
+Reload the shell with `?lab=1`. Gold Room now appears in the edition selector and awards 250 points per hit when selected. The shell hashes should match. To remove the demo, pick a different lab edition, then run `npm run publish:demo -- --remove`.
 
-For another release, add `game-cdn/games/<game-id>/<version>/release.json` with `title` and `pointsPerHit`, plus `game.mjs` exporting `releaseId` (for example, `my-room@1.0.0`) and `createScene(Phaser, bridge, rules)`. Versioned assets can live under that release’s `assets/` directory. Publish the directory as a unit and increment the version for subsequent changes. The lab catalog reads release descriptors from disk. Its fixed daily rotation pins the three original releases, and the lab selector can pick any published version.
+For another release, add `game-cdn/games/<game-id>/<version>/release.json` with `title`, `pointsPerHit`, and optional `art` with a `mark` and a hex `color`, plus `game.mjs` exporting `releaseId` (for example, `my-room@1.0.0`) and `createScene(Phaser, bridge, rules)`. Versioned assets can live under that release’s `assets/` directory. Publish the directory as a unit and increment the version for subsequent changes. The lab catalog reads release descriptors from disk. Its fixed daily rotation pins the ten sample releases, and the lab selector can pick any published version.
 
 ## Codex Cloud
 
@@ -65,6 +79,6 @@ Use the cloud browser when it is available to the task and can reach the three s
 
 ## Score rules
 
-The daily edition resets at 02:00 Pacific, or 03:00 when spring daylight saving time skips 02:00. The API uses UTC instants for opening and closing. A ranked slot is reserved once the player reports `READY`, before the shell sends `START`. Exiting after reservation spends the slot. Retrying the same reservation or completion returns the original result. The leaderboard counts the best accepted completion per guest and edition. Practice never reserves or submits a score.
+The daily edition resets at 02:00 Pacific, or 03:00 when spring daylight saving time skips 02:00. The API uses UTC instants for opening and closing. A ranked slot is reserved once the player reports `READY`, before the shell sends `START`. Exiting after reservation spends the slot. Retrying the same reservation or completion returns the original result. The leaderboard counts the best accepted completion per guest and edition.
 
-The prototype recomputes score from a bounded list of hits. The browser supplies the evidence and guest ID, so production ranking requires authentication, real game validation, and persistent storage.
+The prototype recomputes scores from each game’s bounded evidence: ordered hits for the tap rooms and six lane choices for Puddle Puck. The browser supplies the evidence and guest ID, so production ranking requires authentication, real game validation, and persistent storage.

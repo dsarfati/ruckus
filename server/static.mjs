@@ -82,7 +82,7 @@ export function createCdn({ shellOrigin }, directory = gamesDir) {
     const { pathname } = new URL(request.url);
     if (pathname === '/player/config.mjs') return text(`export const shellOrigin = ${JSON.stringify(shellOrigin)};\n`, 'text/javascript');
     if (pathname === '/player/') return file(request, join(root, 'game-cdn/player/index.html'), { csp });
-    if (/^\/player\/player\.(css|mjs)$/.test(pathname)) return file(request, join(root, 'game-cdn', pathname));
+    if (['/player/player.mjs', '/player/player.css', '/player/surface.mjs'].includes(pathname)) return file(request, join(root, 'game-cdn', pathname));
     if (pathname === '/shared/protocol.mjs') return file(request, protocol);
     if (pathname === `/runtimes/phaser/${engineVersion}/phaser.min.js`) {
       return file(request, phaser, { cache: immutable, compressed: true });

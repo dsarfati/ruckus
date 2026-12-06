@@ -47,8 +47,10 @@ test('winter, summer, spring-forward, and fall-back editions use Pacific reset t
 test('catalog delivers pinned releases, and selection makes a fresh edition', async () => {
   const request = harness();
   const { data: releases } = await request('/catalog');
-  assert.deepEqual(releases.filter(release => release.gameId !== 'gold-room').map(release => release.gameId),
-    ['blue-room', 'green-room', 'red-room']);
+  assert.equal(new Set(releases.filter(release => release.art).map(release => release.gameId)).size, 10);
+  for (const id of ['blue-room', 'green-room', 'red-room']) {
+    assert.ok(releases.some(release => release.gameId === id));
+  }
   const cdn = createCdn({ shellOrigin });
   const engine = await cdn(new Request(releases[0].engineUrl, { headers: { 'Accept-Encoding': 'gzip' } }));
   assert.equal(engine.headers.get('content-encoding'), 'gzip');
@@ -118,8 +120,12 @@ test('ranked retries, evidence, best score, aborts, cap, and edition isolation',
   assert.deepEqual((await abort()).data, (await abort()).data);
   assert.equal((await complete(third, 100, [1])).status, 409);
   assert.equal((await reserve('four')).status, 409);
-  assert.equal((await today()).data.remaining, 0);
-  assert.deepEqual((await request('/leaderboard?editionId=' + edition.id)).data, [{ playerId, score: 200 }]);
+  const closed = (await today()).data;
+  assert.equal(closed.remaining, 0);
+  assert.deepEqual(closed.attempts, [
+    { status: 'completed', score: 200 }, { status: 'completed', score: 100 }, { status: 'aborted', score: null }
+  ]);
+  assert.deepEqual((await request('/leaderboard?editionId=' + edition.id)).data, [{ playerId, score: 200, displayName: 'Guest' }]);
   await request('/dev/select', { gameId: 'red-room' });
   assert.deepEqual((await today()).data.leaderboard, []);
   assert.equal((await today()).data.remaining, 3);
@@ -144,7 +150,7 @@ test('player messages require the iframe sender, origin, channel, version and va
   assert.equal(readMessage(event, source, shellOrigin, 'channel'), null);
   assert.equal(readMessage(event, source, cdnOrigin, 'other'), null);
   assert.equal(readMessage({ ...event, data: { ...event.data, version: 2 } }, source, cdnOrigin, 'channel'), null);
-  assert.equal(readMessage({ ...event, data: message('channel', 'COMPLETE', { score: 100, evidence: [2] }) }, source, cdnOrigin, 'channel'), null);
+  assert.equal(readMessage({ ...event, data: message('channel', 'COMPLETE', { score: 100, evidence: ['2'] }) }, source, cdnOrigin, 'channel'), null);
   assert.equal(readMessage({ ...event, data: message('channel', 'INIT', { release: {} }) }, source, cdnOrigin, 'channel'), null);
   const exit = { ...event, data: message('channel', 'EXIT_REQUESTED') };
   assert.equal(readMessage(exit, source, cdnOrigin, 'channel').type, 'EXIT_REQUESTED');
@@ -242,4 +248,105 @@ test('browser trace batches are opt-in, bounded and accepted only from the shell
   assert.deepEqual(lines.map(({ source, traceId, events }) => ({ source, traceId, events })), [
     { source: 'arcade', traceId, events }
   ]);
+});
+
+test('seeded server uses normal reads and ranked writes without affecting the live instance', async () => {
+  const clock = () => Date.parse('2026-03-10T18:00:00Z');
+  const live = harness({ clock });
+  const seeded = harness({ clock, dataset: 'sample' });
+  const today = '/today?playerId=' + playerId;
+  const archive = '/archive?playerId=' + playerId;
+  const baseline = (await live(today)).data;
+  const sample = (await seeded(today)).data;
+  assert.deepEqual(sample.edition, baseline.edition);
+  assert.deepEqual(Object.keys(sample).sort(), Object.keys(baseline).sort());
+  assert.deepEqual((await seeded(today)).data, sample);
+  assert.equal(sample.remaining, 3);
+  assert.equal(sample.best, null);
+  assert.deepEqual(sample.attempts, []);
+  assert.ok(sample.leaderboard.some(row => row.displayName === 'Snack Wizard'));
+  assert.deepEqual((await seeded('/leaderboard?editionId=' + sample.edition.id)).data, sample.leaderboard);
+  assert.equal((await seeded('/sample')).status, 404);
+
+  const history = (await seeded(archive)).data;
+  const liveHistory = (await live(archive)).data;
+  assert.equal(history.length, 10);
+  assert.deepEqual(history.map(day => day.id), liveHistory.map(day => day.id));
+  assert.equal(new Set(history.map(day => day.gameId)).size, 10);
+  assert.equal(history.filter(day => day.best === null).length, 3);
+  assert.ok(history.some(day => day.best === 0));
+  assert.ok(liveHistory.every(day => day.best === null));
+  let closesAt = sample.edition.opensAt;
+  for (const day of history) {
+    assert.equal(day.closesAt, closesAt);
+    closesAt = day.opensAt;
+    assert.ok(day.release.art.mark);
+    const scene = await import(new URL('../game-cdn' + new URL(day.release.entryUrl).pathname, import.meta.url));
+    assert.equal(scene.releaseId, day.release.releaseId);
+    assert.equal(typeof scene.createScene, 'function');
+    if (day.best !== null && day.release.rules.kind === 'tap') assert.equal(day.best % day.release.rules.pointsPerHit, 0);
+  }
+
+  const reserve = requestId => seeded('/attempts', { playerId, editionId: sample.edition.id, requestId });
+  const pointsPerHit = sample.edition.release.rules.pointsPerHit;
+  const scores = [];
+  for (const [index, hits] of [2, 5, 4].entries()) {
+    const attempt = await reserve(`run-${index + 1}`);
+    assert.equal(attempt.status, 201);
+    assert.equal(attempt.data.remaining, 2 - index);
+    const score = pointsPerHit * hits;
+    scores.push({ status: 'completed', score });
+    const evidence = Array.from({ length: hits }, (_, hit) => hit + 1);
+    const result = await seeded(`/attempts/${attempt.data.attemptId}/complete`, { playerId, score, evidence });
+    assert.equal(result.status, 200);
+    assert.deepEqual(result.data.attempts, scores);
+    assert.ok(result.data.leaderboard.some(row => row.displayName === 'Snack Wizard'));
+  }
+  const afterReload = (await seeded(today)).data;
+  assert.deepEqual(afterReload.attempts, scores);
+  assert.equal(afterReload.best, 5 * pointsPerHit);
+  assert.equal(afterReload.remaining, 0);
+  assert.equal((await reserve('over-cap')).status, 409);
+  assert.deepEqual((await live(today)).data, baseline);
+});
+
+test('the server dataset is opt-in and never included in shell configuration', async () => {
+  assert.equal(config({}).dataset, 'live');
+  const settings = config({ RUCKUS_DATASET: 'sample' });
+  assert.equal(settings.dataset, 'sample');
+  assert.throws(() => config({ RUCKUS_DATASET: 'other' }), /RUCKUS_DATASET/);
+  const response = await createShell(settings)(new Request(settings.shellOrigin + '/config.json'));
+  assert.equal(Object.hasOwn(await response.json(), 'dataset'), false);
+});
+
+
+test('Puddle Puck pins the new release and scores only a complete six-shot replay', async () => {
+  const clock = () => Date.parse('2026-12-14T20:00:00Z');
+  const request = harness({ clock, dataset: 'sample' });
+  const { data: today } = await request('/today?playerId=' + playerId);
+  assert.equal(today.edition.release.releaseId, 'puddle-puck@2.0.0');
+  assert.deepEqual(today.edition.release.rules, { kind: 'puck-lanes', shots: 6 });
+  assert.equal(today.edition.release.runtimeVersion, null);
+  assert.ok(today.leaderboard.every(row => row.score >= 0 && row.score <= 1080 && Number.isInteger(row.score)));
+  const cdn = createCdn({ shellOrigin });
+  const path = new URL('./assets/rules.mjs', today.edition.release.entryUrl);
+  const asset = await cdn(new Request(path));
+  assert.equal(asset.status, 200);
+  assert.match(await asset.text(), /export function replayPuck/);
+
+  const { data: { attemptId } } = await request('/attempts', {
+    editionId: today.edition.id, playerId, requestId: 'puck-round'
+  });
+  const complete = (score, evidence) => request(`/attempts/${attemptId}/complete`, { playerId, score, evidence });
+  const lanes = [0, 1, 2, 2, 0, 1];
+  assert.equal((await complete(480, lanes.slice(0, 5))).status, 422);
+  assert.equal((await complete(480, [...lanes.slice(0, 5), 3])).status, 422);
+  assert.equal((await complete(600, lanes)).status, 422);
+  const accepted = await complete(480, lanes);
+  assert.equal(accepted.status, 200);
+  assert.deepEqual(accepted.data.attempts, [{ status: 'completed', score: 480 }]);
+  assert.deepEqual(await complete(480, lanes), accepted);
+
+  const { data: original } = await request('/dev/select', { releaseId: 'puddle-puck@1.0.0' });
+  assert.equal(original.release.rules.kind, 'tap');
 });

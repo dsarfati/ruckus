@@ -1,0 +1,8 @@
+{
+  "title": "Disco Turnip",
+  "pointsPerHit": 125,
+  "art": {
+    "mark": "🪩",
+    "color": "#e7afc8"
+  }
+}

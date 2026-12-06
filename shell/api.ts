@@ -3,13 +3,14 @@ export type Release = {
   releaseId: string;
   releaseVersion: string;
   title: string;
+  art?: { mark: string; color: string };
   engineVersion: string;
-  runtimeVersion: string;
+  runtimeVersion: string | null;
   protocolVersion: number;
   playerUrl: string;
   engineUrl: string;
   entryUrl: string;
-  rules: { pointsPerHit: number; maxHits: number };
+  rules: { kind: 'tap'; pointsPerHit: number; maxHits: number } | { kind: 'puck-lanes'; shots: number };
 };
 
 export type Config = { apiOrigin: string; cdnOrigin: string; allowSelection: boolean; logEvents: boolean };
@@ -21,16 +22,23 @@ export type Edition = {
   closesAt: number;
   release: Release;
 };
-export type Standing = { playerId: string; score: number };
-export type Stats = { remaining: number; best: number | null; leaderboard: Standing[] };
+export type Standing = { playerId: string; score: number; displayName: string };
+export type AttemptSummary = { status: 'started' | 'completed' | 'aborted'; score: number | null };
+export type Stats = { remaining: number; best: number | null; attempts: AttemptSummary[]; leaderboard: Standing[] };
 export type Today = Stats & { edition: Edition };
+export type ArchiveEdition = Edition & { best: number | null };
 export type Score = { score: number; evidence: number[] };
 export type Reservation = { attemptId: string; remaining: number };
 export type Trace = (line: string) => void;
 export type Api = <T>(path: string, body?: object) => Promise<T>;
 
 export class ApiError extends Error {
-  constructor(public status: number, message: string) { super(message); }
+  status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
 }
 
 export function client(config: Config, trace: Trace): Api {

@@ -2,15 +2,19 @@ import { randomUUID } from 'node:crypto';
 import { catalog } from './catalog.mjs';
 import { dailyEdition } from './edition.mjs';
 import { readJson } from './http.mjs';
+import { scoreEvidence } from './scoring.mjs';
+import { createSampleSeed } from './sample.mjs';
 
 const attemptLimit = 3;
+const archiveLength = 10;
 const validId = id => typeof id === 'string' && /^[\w-]{1,80}$/.test(id);
 const error = (status, message) => Response.json({ error: message }, { status });
 
-export function createApi({ cdnOrigin, allowSelection, gamesDir, clock = Date.now }) {
+export function createApi({ cdnOrigin, allowSelection, gamesDir, dataset = 'live', clock = Date.now }) {
   const editions = new Map();
   const attempts = new Map();
   const reservations = new Map();
+  const seed = dataset === 'sample' ? createSampleSeed(attempts, dailyEdition(clock()).id) : null;
   let override;
 
   function pin(daily, releases) {
@@ -40,13 +44,20 @@ export function createApi({ cdnOrigin, allowSelection, gamesDir, clock = Date.no
       if (!previous || previous.score < attempt.score) best.set(attempt.playerId, attempt);
     }
     return [...best.values()].sort((a, b) => b.score - a.score || a.playerId.localeCompare(b.playerId))
-      .map(({ playerId, score }) => ({ playerId, score }));
+      .map(({ playerId, score, displayName = 'Guest' }) => ({ playerId, score, displayName }));
   }
 
   function stats(editionId, playerId) {
-    const used = [...attempts.values()].filter(a => a.editionId === editionId && a.playerId === playerId).length;
+    const results = [...attempts.values()]
+      .filter(attempt => attempt.editionId === editionId && attempt.playerId === playerId)
+      .map(({ status, score }) => ({ status, score: score ?? null }));
     const board = leaderboard(editionId);
-    return { remaining: attemptLimit - used, best: board.find(row => row.playerId === playerId)?.score ?? null, leaderboard: board };
+    return {
+      remaining: attemptLimit - results.length,
+      best: board.find(row => row.playerId === playerId)?.score ?? null,
+      attempts: results,
+      leaderboard: board
+    };
   }
 
   return async function api(request) {
@@ -58,6 +69,7 @@ export function createApi({ cdnOrigin, allowSelection, gamesDir, clock = Date.no
         const playerId = searchParams.get('playerId');
         if (playerId !== null && !validId(playerId)) return error(400, 'Invalid player ID.');
         const edition = await active(now);
+        seed?.current(edition);
         return Response.json({ edition, ...stats(edition.id, playerId) });
       }
       if (pathname === '/api/archive') {
@@ -65,17 +77,22 @@ export function createApi({ cdnOrigin, allowSelection, gamesDir, clock = Date.no
         if (playerId !== null && !validId(playerId)) return error(400, 'Invalid player ID.');
         const releases = await catalog(cdnOrigin, gamesDir);
         let day = dailyEdition(now);
-        for (let index = 0; index < 7; index++) {
+        for (let index = 0; index < archiveLength; index++) {
           day = dailyEdition(day.opensAt - 1);
           if (!editions.has(day.id)) pin(day, releases);
         }
         const archived = [...editions.values()].filter(edition => edition.closesAt <= now)
-          .sort((a, b) => b.opensAt - a.opensAt).slice(0, 14);
-        return Response.json(playerId === null ? archived : archived.map(edition => ({ ...edition, best: stats(edition.id, playerId).best })));
+          .sort((a, b) => b.opensAt - a.opensAt).slice(0, archiveLength);
+        if (playerId === null) return Response.json(archived);
+        return Response.json(archived.map(edition => {
+          seed?.archive(edition, playerId);
+          return { ...edition, best: stats(edition.id, playerId).best };
+        }));
       }
       if (pathname === '/api/leaderboard') {
         const id = searchParams.get('editionId');
-        await active(now);
+        const edition = await active(now);
+        seed?.current(edition);
         return editions.has(id) ? Response.json(leaderboard(id)) : error(404, 'Edition not found.');
       }
       return error(404, 'Endpoint not found.');
@@ -96,8 +113,11 @@ export function createApi({ cdnOrigin, allowSelection, gamesDir, clock = Date.no
       if (!release) return error(404, 'Release not found.');
       const selectedAt = clock();
       if (override?.closesAt > selectedAt) override.closesAt = selectedAt;
+      const pinned = body.failDownload === true
+        ? { ...release, entryUrl: `${cdnOrigin}/player/missing-scene.mjs` }
+        : release;
       override = { id: `lab-${randomUUID()}`, gameId: release.gameId, releaseVersion: release.releaseVersion,
-        opensAt: selectedAt, closesAt: dailyEdition(selectedAt).closesAt, release };
+        opensAt: selectedAt, closesAt: dailyEdition(selectedAt).closesAt, release: pinned };
       editions.set(override.id, override);
       return Response.json(override, { status: 201 });
     }
@@ -111,6 +131,7 @@ export function createApi({ cdnOrigin, allowSelection, gamesDir, clock = Date.no
       const prior = reservations.get(key);
       if (prior) return Response.json(prior);
       if (edition.id !== editionId) return error(409, 'This edition is no longer active.');
+      seed?.current(edition);
       const { remaining } = stats(editionId, playerId);
       if (!remaining) return error(409, 'No ranked attempts left.');
       const attemptId = randomUUID();
@@ -134,11 +155,8 @@ export function createApi({ cdnOrigin, allowSelection, gamesDir, clock = Date.no
     if (attempt.status === 'aborted') return error(409, 'Attempt already aborted.');
     const edition = editions.get(attempt.editionId);
     const { score, evidence } = body;
-    const { maxHits, pointsPerHit } = edition.release.rules;
-    if (!Array.isArray(evidence) || evidence.length > maxHits ||
-        !evidence.every((hit, index) => hit === index + 1) || score !== evidence.length * pointsPerHit) {
-      return error(422, 'Score does not match the hit evidence.');
-    }
+    const expected = scoreEvidence(edition.release.rules, evidence);
+    if (expected === null || score !== expected) return error(422, 'Score does not match the game evidence.');
     if (attempt.status === 'completed') {
       return score === attempt.score ? Response.json(attempt.result) : error(409, 'Attempt already has a different score.');
     }

@@ -22,8 +22,10 @@ export function config(env = process.env, checkout = root) {
   if (new Set(origins).size !== 3 || origins.some(origin => origin.split(':')[0] !== origins[0].split(':')[0])) {
     throw new Error('Use three separate origins with the same scheme.');
   }
+  const dataset = env.RUCKUS_DATASET ?? 'live';
+  if (!['live', 'sample'].includes(dataset)) throw new Error('RUCKUS_DATASET must be live or sample.');
   const host = env.RUCKUS_HOST ?? '127.0.0.1';
   const isLocal = host === '127.0.0.1' && origins.every(origin => new URL(origin).hostname === '127.0.0.1');
-  return { host, ports, shellOrigin: origins[0], apiOrigin: origins[1], cdnOrigin: origins[2],
+  return { host, ports, dataset, shellOrigin: origins[0], apiOrigin: origins[1], cdnOrigin: origins[2],
     allowSelection: isLocal && env.RUCKUS_DEV_SELECT !== '0', logEvents: isLocal && env.RUCKUS_TRACE === '1' };
 }

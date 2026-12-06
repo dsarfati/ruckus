@@ -16,11 +16,22 @@ function reset(dateMs) {
   return wallTime(atNine).hour === 2 ? atNine : atNine + 3_600_000;
 }
 
-const rotation = ['red-room', 'blue-room', 'green-room'];
+const rotation = [
+  'waffle-wobble',
+  'puddle-puck',
+  'toad-and-toast',
+  'mochi-meteor',
+  'disco-turnip',
+  'pigeon-post',
+  'button-boogie',
+  'boba-bounce',
+  'pickle-picnic',
+  'moon-muffin',
+];
 export function dailyEdition(now) {
   let day = Date.parse(wallTime(now).date + 'T00:00:00Z');
   if (now < reset(day)) day -= dayMs;
   const date = new Date(day).toISOString().slice(0, 10);
-  return { id: date, gameId: rotation[(day / dayMs) % rotation.length],
-    releaseVersion: '1.0.0', opensAt: reset(day), closesAt: reset(day + dayMs) };
+  const gameId = rotation[((day / dayMs) % rotation.length + rotation.length) % rotation.length];
+  return { id: date, gameId, releaseVersion: gameId === 'puddle-puck' && date >= '2026-12-06' ? '2.0.0' : '1.0.0', opensAt: reset(day), closesAt: reset(day + dayMs) };
 }

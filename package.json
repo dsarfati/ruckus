@@ -9,12 +9,13 @@
   "scripts": {
     "build": "tsc --noEmit && vite build shell --outDir ../dist --emptyOutDir",
     "dev": "node --watch server/start.mjs --dev",
-    "start": "node server/start.mjs",
+    "start": "npm run build && node server/start.mjs",
     "ports": "node server/start.mjs --ports",
-    "test": "node --test tests/*.test.mjs",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "publish:demo": "node scripts/publish-demo.mjs",
     "check": "npm test && npm run build",
-    "smoke": "node scripts/smoke.mjs"
+    "smoke": "node scripts/smoke.mjs",
+    "serve": "node server/start.mjs"
   },
   "dependencies": {
     "phaser": "3.90.0",

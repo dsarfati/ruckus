@@ -1,17 +1,18 @@
 import { message, readMessage } from '../shared/protocol.mjs';
-import { retryNetwork, type Api, type Edition, type Release, type Reservation, type Score, type Stats, type Trace } from './api';
+import { retryNetwork, type Api, type Edition, type Reservation, type Score, type Stats, type Trace } from './api.ts';
 
 type Status = 'Loading' | 'Reserving attempt' | 'Playing' | 'Submitting score' | 'Submission failed' | 'Closing';
 type Callbacks = {
   status: (status: Status) => void;
   stats: (editionId: string, stats: Pick<Stats, 'remaining'> | Stats) => void;
-  score: (score: number, ranked: boolean) => void;
+  score: (score: number) => void;
   closed: (error?: string) => void;
 };
-type Options = { host: HTMLElement; cdnOrigin: string; release: Release; edition?: Edition; playerId: string;
+type Options = { host: HTMLElement; cdnOrigin: string; edition: Edition; playerId: string;
   api: Api; trace: Trace; callbacks: Callbacks };
 
-export function launchPlayer({ host, cdnOrigin, release, edition, playerId, api, trace, callbacks }: Options) {
+export function launchPlayer({ host, cdnOrigin, edition, playerId, api, trace, callbacks }: Options) {
+  const { release } = edition;
   const url = new URL(release.playerUrl);
   if (url.origin !== cdnOrigin || url.origin === location.origin) throw new Error('Invalid player origin.');
   const channel = crypto.randomUUID();
@@ -47,7 +48,7 @@ export function launchPlayer({ host, cdnOrigin, release, edition, playerId, api,
     callbacks.status('Closing');
     window.clearTimeout(loadTimer);
     closeError = error;
-    if (abort && reservation && edition) {
+    if (abort && reservation) {
       try {
         const { attemptId } = await reservation;
         const stats = await retryNetwork(() => api<Stats>(`/api/attempts/${attemptId}/abort`, { playerId }));
@@ -63,16 +64,14 @@ export function launchPlayer({ host, cdnOrigin, release, edition, playerId, api,
   async function start() {
     window.clearTimeout(loadTimer);
     phase = 'reserving';
-    if (edition) {
-      callbacks.status('Reserving attempt');
-      reservation = retryNetwork(() => api<Reservation>('/api/attempts', { editionId: edition.id, playerId, requestId: channel }));
-      try {
-        const { remaining } = await reservation;
-        callbacks.stats(edition.id, { remaining });
-      } catch (error) {
-        await close(errorText(error));
-        return;
-      }
+    callbacks.status('Reserving attempt');
+    reservation = retryNetwork(() => api<Reservation>('/api/attempts', { editionId: edition.id, playerId, requestId: channel }));
+    try {
+      const { remaining } = await reservation;
+      callbacks.stats(edition.id, { remaining });
+    } catch (error) {
+      await close(errorText(error));
+      return;
     }
     if (phase !== 'reserving') return;
     phase = 'playing';
@@ -81,25 +80,23 @@ export function launchPlayer({ host, cdnOrigin, release, edition, playerId, api,
   }
 
   async function submit() {
-    if (!result || !['playing', 'retry'].includes(phase)) return;
+    if (!result || !reservation || !['playing', 'retry'].includes(phase)) return;
     const score = result;
     phase = 'submitting';
     callbacks.status('Submitting score');
-    if (edition && reservation) {
-      try {
-        const { attemptId } = await reservation;
-        const stats = await retryNetwork(() => api<Stats>(`/api/attempts/${attemptId}/complete`, { playerId, ...score }));
-        callbacks.stats(edition.id, stats);
-      } catch (error) {
-        phase = 'retry';
-        const failure = `Score submission failed. ${errorText(error)}`;
-        trace(failure);
-        if (exitAfterSubmit) await close(failure, true);
-        else callbacks.status('Submission failed');
-        return;
-      }
+    try {
+      const { attemptId } = await reservation;
+      const stats = await retryNetwork(() => api<Stats>(`/api/attempts/${attemptId}/complete`, { playerId, ...score }));
+      callbacks.stats(edition.id, stats);
+    } catch (error) {
+      phase = 'retry';
+      const failure = `Score submission failed. ${errorText(error)}`;
+      trace(failure);
+      if (exitAfterSubmit) await close(failure, true);
+      else callbacks.status('Submission failed');
+      return;
     }
-    callbacks.score(score.score, !!edition);
+    callbacks.score(score.score);
     await close();
   }
 
@@ -115,13 +112,14 @@ export function launchPlayer({ host, cdnOrigin, release, edition, playerId, api,
     let detail = '';
     if (type === 'LOADED') detail = ` · ${payload.asset} · ${payload.transfer ?? '?'} B transferred / ${payload.encoded ?? '?'} B encoded`;
     if (type === 'DOWNLOAD') detail = ` · ${payload.asset} · ${new URL(payload.url).pathname}`;
+    if (type === 'SURFACE') detail = ` · ${payload.cssWidth}×${payload.cssHeight} CSS px · ${payload.pixelWidth}×${payload.pixelHeight} backing px · DPR ${payload.dpr}${payload.capped ? ' (capped)' : ''}`;
     if (type === 'COMPLETE') detail = ` · ${payload.score} pts`;
     if (type === 'ERROR') detail = ` · ${payload}`;
     trace(`Player → ${type}${detail}`);
 
     if (type === 'PLAYER_READY' && phase === 'waiting') {
       phase = 'loading';
-      const editionWindow = edition ? { id: edition.id, opensAt: edition.opensAt, closesAt: edition.closesAt } : null;
+      const editionWindow = { id: edition.id, opensAt: edition.opensAt, closesAt: edition.closesAt };
       send('INIT', { release, edition: editionWindow });
     }
     if (type === 'READY' && phase === 'loading') void start();

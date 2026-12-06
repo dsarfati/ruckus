@@ -17,6 +17,7 @@ export function devShell(settings) {
 
   return createServer({
     configFile: false,
+    cacheDir: join(root, 'node_modules', `.vite-${ports[0]}`),
     root: join(root, 'shell'),
     html: { cspNonce: nonce },
     server: {

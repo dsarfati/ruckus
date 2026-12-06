@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { config } from '../server/config.mjs';
+import { exampleEvidence, scoreEvidence } from '../server/scoring.mjs';
 
 const { apiOrigin, cdnOrigin, shellOrigin } = config();
 const playerId = 'smoke-' + randomUUID();
@@ -46,7 +47,8 @@ const reservation = { playerId, editionId: edition.id, requestId: randomUUID() }
 const first = await api('/attempts', reservation, 201);
 assert.deepEqual(await api('/attempts', reservation), first);
 const path = `/attempts/${first.attemptId}/complete`;
-const result = await api(path, { playerId, score: rules.pointsPerHit * 2, evidence: [1, 2] });
+const evidence = exampleEvidence(rules, 2);
+const result = await api(path, { playerId, score: scoreEvidence(rules, evidence), evidence });
 assert.equal(result.remaining, 2);
 assert.equal(result.score, result.best);
 const board = await api('/leaderboard?editionId=' + edition.id);

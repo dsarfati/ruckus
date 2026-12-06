@@ -1,0 +1,8 @@
+{
+  "title": "Waffle Wobble",
+  "pointsPerHit": 110,
+  "art": {
+    "mark": "🧇",
+    "color": "#ecd197"
+  }
+}
