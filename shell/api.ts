@@ -46,7 +46,7 @@ export function client(config: Config, trace: Trace): Api {
     const method = body ? 'POST' : 'GET';
     trace(`${method} ${path.split('?')[0]}`);
     const response = await fetch(config.apiOrigin + path, {
-      method, credentials: 'omit', signal: AbortSignal.timeout(8000),
+      method, credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(8000),
       ...(body && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
     });
     trace(`↳ ${response.status} ${method} ${path.split('?')[0]}`);

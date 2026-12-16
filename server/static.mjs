@@ -76,7 +76,8 @@ export function createShell(settings, dist = join(root, 'dist'), log = console.i
   };
 }
 
-export function createCdn({ shellOrigin }, directory = gamesDir) {
+export function createCdn({ shellOrigin, dev = false }, directory = gamesDir) {
+  const releaseCache = dev ? noStore : immutable;
   const csp = `default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; connect-src 'self'; frame-ancestors ${shellOrigin}; base-uri 'none'; form-action 'none'`;
   return request => {
     const { pathname } = new URL(request.url);
@@ -85,13 +86,13 @@ export function createCdn({ shellOrigin }, directory = gamesDir) {
     if (['/player/player.mjs', '/player/player.css', '/player/surface.mjs'].includes(pathname)) return file(request, join(root, 'game-cdn', pathname));
     if (pathname === '/shared/protocol.mjs') return file(request, protocol);
     if (pathname === `/runtimes/phaser/${engineVersion}/phaser.min.js`) {
-      return file(request, phaser, { cache: immutable, compressed: true });
+      return file(request, phaser, { cache: releaseCache, compressed: true });
     }
     if (pathname === '/runtimes/ruckus/1.0.0/hello-scene.mjs') {
-      return file(request, join(root, 'game-cdn', pathname), { cache: immutable, compressed: true });
+      return file(request, join(root, 'game-cdn', pathname), { cache: releaseCache, compressed: true });
     }
     const game = pathname.match(/^\/games\/([a-z0-9-]+)\/(\d+\.\d+\.\d+)\/(game\.mjs|assets\/(?:[\w-]+\/)*[\w-]+\.(?:m?js|json|png|jpg|webp|mp3|ogg))$/);
-    if (game) return file(request, join(directory, game[1], game[2], game[3]), { cache: immutable, compressed: true });
+    if (game) return file(request, join(directory, game[1], game[2], game[3]), { cache: releaseCache, compressed: true });
     return new Response('File not found', { status: 404 });
   };
 }

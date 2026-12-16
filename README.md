@@ -73,6 +73,23 @@ See the [Phaser game standards](docs/phaser-standards.md) for the rendering cont
 5. On a fresh cache, play a release and check that only its scene and shared dependencies load. Repeat the same release with caching enabled. The terminal log shows compressed resource payload bytes and total transferred bytes (including headers), with zero transferred bytes for cached entries when the browser reports them. This uses the browser’s Resource Timing API.
 6. To verify a failed download, choose a release and click **Test failed download** in the local lab controls, then try ranked play. The missing module should produce an error, with **0 of 3 attempts used**. Click **Set as today** to restore the selected release and retry.
 
+## Create and test a game
+
+Start with a playable tap-game release:
+
+```sh
+npm run game:new -- comet-catch "Comet Catch"
+npm run dev
+```
+
+Open the printed shell URL in Codex’s built-in browser with `?lab=1`, choose **Comet Catch · v1.0.0** under Lab edition, and select **Set as today**. Start a ranked game, interact with the scene, finish it, and verify the score and attempts. The selector and scores are local to this lab process; restarting resets the selection and in-memory data.
+
+Edit `game-cdn/games/comet-catch/1.0.0/game.mjs` and `release.json` while developing. Exit and relaunch the game to load edits. The development server sends game assets with `no-store` so browser caches do not hide changes; the built server retains production-like immutable caching. Never change a published version: create a new version for each release.
+
+The starter uses the shared tap scene and its existing server scoring rule: up to five ordered hits, with `pointsPerHit` in the descriptor. For a different game, replace `createScene` and implement a bounded evidence format and server-side validation in `server/scoring.mjs` (see Puddle Puck for an example). The player owns Phaser, lifecycle, and API messaging; scenes communicate through the bridge. Follow [Phaser game standards](docs/phaser-standards.md) for the full contract and browser checks.
+
+Run `npm run game:check` to validate release metadata, module imports, release IDs, and scene exports. It is also part of `npm run check`. This is a structural check; playtesting and game-specific scoring tests are still required. A new release is available in the lab selector but does not automatically enter the daily rotation.
+
 ## Publish a game while the shell is running
 
 ```sh
@@ -85,6 +102,16 @@ shasum -a 256 dist/index.html dist/assets/*
 Reload the shell with `?lab=1`. Gold Room now appears in the edition selector and awards 250 points per hit when selected. The shell hashes should match. To remove the demo, pick a different lab edition, then run `npm run publish:demo -- --remove`.
 
 For another release, add `game-cdn/games/<game-id>/<version>/release.json` with `title`, `pointsPerHit`, and optional `art` with a `mark` and a hex `color`, plus `game.mjs` exporting `releaseId` (for example, `my-room@1.0.0`) and `createScene(Phaser, bridge, rules)`. Versioned assets can live under that release’s `assets/` directory. Publish the directory as a unit and increment the version for subsequent changes. The lab catalog reads release descriptors from disk. Its fixed daily rotation pins the ten sample releases, and the lab selector can pick any published version.
+
+## Today’s game manifest
+
+`GET /api/today` is the authoritative manifest for the current edition. It returns the pinned release ID, rules, and versioned game and engine URLs. The response is `no-store`, and the shell requests it again before launching. If the edition or game URL changed while the page was open, the shell shows the new challenge and asks the player to start again. A stale reservation is rejected by the API.
+
+Game and engine URLs are immutable and cached for a year. To replace a game, publish a new release version and switch the edition to it; never replace bytes at an existing versioned URL. Keep older releases available. In the local lab, use the edition selector to switch immediately; switching closes the previous lab edition, so in-progress ranked completions for it are rejected. The lab selector is disabled for non-loopback deployments. A durable, authenticated production switch and persistent edition history remain deployment work.
+
+## Deployment planning
+
+See [deployment strategy](docs/deployment.md) for the proposed service boundaries, production prerequisites, and release gates. GitHub Actions runs the checks and a live HTTP smoke test on pushes and pull requests.
 
 ## Codex Cloud
 

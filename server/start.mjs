@@ -15,7 +15,7 @@ if (process.argv.includes('--ports')) {
   const services = [
     ['Shell', shellOrigin, createShell(settings)],
     ['API', apiOrigin, createApi(settings)],
-    ['CDN', cdnOrigin, createCdn(settings)]
+    ['CDN', cdnOrigin, createCdn({ ...settings, dev })]
   ];
   const bound = [];
   let vite;
