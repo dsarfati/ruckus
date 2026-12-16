@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - name: Start built lab and run HTTP smoke checks
+        shell: bash
+        run: |
+          npm run serve > "$RUNNER_TEMP/ruckus-server.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true; cat "$RUNNER_TEMP/ruckus-server.log"' EXIT
+          shell_origin=$(node -e "import('./server/config.mjs').then(({ config }) => console.log(config().shellOrigin))")
+          for attempt in {1..30}; do
+            if curl --fail --silent "$shell_origin/config.json" > /dev/null; then
+              npm run smoke
+              exit $?
+            fi
+            if ! kill -0 "$server_pid" 2>/dev/null; then
+              echo "Server exited before smoke checks passed" >&2
+              exit 1
+            fi
+            sleep 1
+          done
+          echo "Smoke checks did not pass within 30 attempts" >&2
+          exit 1

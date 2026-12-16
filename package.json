@@ -13,9 +13,11 @@
     "ports": "node server/start.mjs --ports",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "publish:demo": "node scripts/publish-demo.mjs",
-    "check": "npm test && npm run build",
+    "check": "npm test && npm run game:check && npm run build",
     "smoke": "node scripts/smoke.mjs",
-    "serve": "node server/start.mjs"
+    "serve": "node server/start.mjs",
+    "game:new": "node scripts/new-game.mjs",
+    "game:check": "node scripts/check-games.mjs"
   },
   "dependencies": {
     "phaser": "3.90.0",

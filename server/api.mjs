@@ -70,7 +70,7 @@ export function createApi({ cdnOrigin, allowSelection, gamesDir, dataset = 'live
         if (playerId !== null && !validId(playerId)) return error(400, 'Invalid player ID.');
         const edition = await active(now);
         seed?.current(edition);
-        return Response.json({ edition, ...stats(edition.id, playerId) });
+        return Response.json({ edition, ...stats(edition.id, playerId) }, { headers: { 'Cache-Control': 'no-store' } });
       }
       if (pathname === '/api/archive') {
         const playerId = searchParams.get('playerId');

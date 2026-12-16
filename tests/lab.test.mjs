@@ -56,6 +56,8 @@ test('catalog delivers pinned releases, and selection makes a fresh edition', as
   assert.equal(engine.headers.get('content-encoding'), 'gzip');
   assert.match(engine.headers.get('cache-control'), /immutable/);
   assert.ok((await engine.arrayBuffer()).byteLength > 200_000);
+  const devCdn = createCdn({ shellOrigin, dev: true });
+  assert.equal((await devCdn(new Request(releases[0].entryUrl))).headers.get('cache-control'), 'no-store');
   const document = await cdn(new Request(releases[0].playerUrl));
   assert.match(document.headers.get('content-security-policy'), /connect-src 'self'/);
   assert.match(document.headers.get('content-security-policy'), new RegExp('frame-ancestors ' + shellOrigin));
@@ -73,6 +75,33 @@ test('catalog delivers pinned releases, and selection makes a fresh edition', as
   assert.equal(next.remaining, 3);
   assert.deepEqual(next.leaderboard, []);
   assert.equal((await harness({ allowSelection: false })('/dev/select', { gameId: 'red-room' })).status, 404);
+});
+
+test('today is an uncached manifest and a switch exposes a new immutable URL', async () => {
+  const api = createApi({ cdnOrigin, allowSelection: true, clock: () => Date.parse('2026-12-05T19:00:00Z') });
+  const getToday = () => api(new Request(apiOrigin + '/api/today?playerId=' + playerId));
+  const select = releaseId => api(new Request(apiOrigin + '/api/dev/select', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ releaseId })
+  }));
+  await select('puddle-puck@1.0.0');
+  const beforeResponse = await getToday();
+  assert.equal(beforeResponse.headers.get('cache-control'), 'no-store');
+  const before = (await beforeResponse.json()).edition;
+  await select('puddle-puck@2.0.0');
+  const after = (await (await getToday()).json()).edition;
+  assert.notEqual(after.id, before.id);
+  assert.notEqual(after.release.entryUrl, before.release.entryUrl);
+  const cdn = createCdn({ shellOrigin });
+  for (const edition of [before, after]) {
+    const response = await cdn(new Request(edition.release.entryUrl));
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get('cache-control'), /immutable/);
+  }
+  const reservation = await api(new Request(apiOrigin + '/api/attempts', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ playerId, editionId: before.id, requestId: 'stale' })
+  }));
+  assert.equal(reservation.status, 409);
 });
 
 test('publishing release metadata and a module changes both origins without a restart', async t => {

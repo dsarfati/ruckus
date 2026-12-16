@@ -106,12 +106,22 @@ export function Arcade({ config }: { config: Config }) {
     });
   }
 
-  function play(edition: Edition) {
-    if (!slot.current || session.current) return;
+  async function play(edition: Edition) {
+    if (!slot.current || session.current || pending) return;
+    setPending(true);
     setError('');
     setLastResult('');
     launchButton.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     try {
+      const active = await client(config, trace)<Today>(`/api/today?playerId=${playerId}`);
+      setToday(active);
+      if (active.edition.id !== edition.id || active.edition.release.releaseId !== edition.release.releaseId ||
+          active.edition.release.entryUrl !== edition.release.entryUrl) {
+        setError('Today’s game changed. Please review the new challenge before playing.');
+        return;
+      }
+      if (!active.remaining || !slot.current) return;
+      edition = active.edition;
       session.current = launchPlayer({
         host: slot.current, cdnOrigin: config.cdnOrigin, edition, playerId, api: client(config, trace), trace,
         callbacks: {
@@ -135,6 +145,8 @@ export function Arcade({ config }: { config: Config }) {
     } catch (error) {
       session.current?.exit();
       setError(errorText(error));
+    } finally {
+      setPending(false);
     }
   }
 
@@ -176,7 +188,7 @@ export function Arcade({ config }: { config: Config }) {
                     <span><strong>{today.best === null ? '—' : points.format(today.best)}</strong> best score</span>
                   </div>}
                   <button className="primary" disabled={busy || !today?.remaining}
-                    onClick={() => edition && play(edition)}>
+                    onClick={() => edition && void play(edition)}>
                     Let’s play <span aria-hidden="true">↗</span>
                   </button>
                   {lastResult && <p className="result" role="status">{lastResult}</p>}
