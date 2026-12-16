@@ -1,1 +1,27 @@
-{"name":"ruckus-prototype","private":true,"type":"module","scripts":{"build":"tsc --noEmit && vite build","start":"npm run build && node server.mjs","test":"node --test test/*.test.mjs"},"dependencies":{"phaser":"3.90.0","react":"19.2.0","react-dom":"19.2.0"},"devDependencies":{"@types/react":"^19.2.0","@types/react-dom":"^19.2.0","typescript":"5.9.3","vite":"7.2.7"}}
+{
+  "name": "ruckus-prototype",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && vite build",
+    "start": "npm run build && node server.mjs",
+    "test": "node --test test/*.test.mjs",
+    "brand:tokens": "node scripts/generate-brand-tokens.mjs",
+    "prebuild": "npm run brand:tokens",
+    "brand:dev": "vite --host 127.0.0.1 --port 49328 --strictPort"
+  },
+  "dependencies": {
+    "@radix-ui/react-dialog": "^1.3.3",
+    "@tailwindcss/vite": "^4.3.5",
+    "phaser": "3.90.0",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "tailwindcss": "^4.3.5"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "typescript": "5.9.3",
+    "vite": "^7.3.8"
+  }
+}

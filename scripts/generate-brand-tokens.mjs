@@ -1,0 +1,10 @@
+import {readFile, writeFile} from 'node:fs/promises';
+const root = new URL('../cdn/brand/1.0.0/', import.meta.url);
+const tokens = JSON.parse(await readFile(new URL('tokens.json', root), 'utf8'));
+const kebab = value => value.replace(/[A-Z]/g, letter => '-' + letter.toLowerCase());
+const colorLines = Object.entries(tokens.colors).map(([name, value]) => `  --brand-${kebab(name)}: ${value};`).join('\n');
+const radiusLines = Object.entries(tokens.radius).map(([name, value]) => `  --ui-radius-${name}: ${value}px;`).join('\n');
+const spacingLines = tokens.spacing.map((value, index) => `  --ui-space-${index + 1}: ${value}px;`).join('\n');
+const css = `/* Generated from tokens.json. Edit the source and run npm run brand:tokens. */\n:root {\n${colorLines}\n  --ui-background: var(--brand-ivory);\n  --ui-surface: var(--brand-white);\n  --ui-text: var(--brand-ink);\n  --ui-text-muted: var(--brand-muted);\n  --ui-action: var(--brand-forest);\n  --ui-action-text: var(--brand-white);\n${radiusLines}\n${spacingLines}\n  --ui-font: ${tokens.font};\n  --ui-font-display: ${tokens.displayFont};\n}\n`;
+const mjs = `// Generated from tokens.json. Edit the source and run npm run brand:tokens.\nexport const colors = Object.freeze(${JSON.stringify(tokens.colors, null, 2)});\nexport const ui = Object.freeze({\n  background: colors.ivory, surface: colors.white, text: colors.ink,\n  action: colors.forest, actionText: colors.white,\n  font: ${JSON.stringify(tokens.font)}, displayFont: ${JSON.stringify(tokens.displayFont)},\n  radius: Object.freeze(${JSON.stringify(tokens.radius)}),\n  spacing: Object.freeze(${JSON.stringify(tokens.spacing)}),\n});\nexport const phaserColor = hex => Number.parseInt(hex.replace(/^#/, ''), 16);\n`;
+await Promise.all([writeFile(new URL('tokens.css', root), css), writeFile(new URL('tokens.mjs', root), mjs)]);

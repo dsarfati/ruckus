@@ -1,0 +1,34 @@
+@import 'tailwindcss';
+@import '../../cdn/brand/1.0.0/tokens.css';
+@theme inline { --color-ink: var(--brand-ink); --color-forest: var(--brand-forest); --color-ivory: var(--brand-ivory); --font-brand: var(--ui-font); --font-display: var(--ui-font-display); }
+:root { color-scheme: light; font-family: var(--ui-font); color: var(--brand-ink); background: var(--brand-ivory); }
+body { margin: 0; background: linear-gradient(#f9f4ebc9,#f9f4ebc9),url('../../cdn/brand/1.0.0/textures/ivory-linen.png') center / 550px; }
+.brand-button { position:relative; isolation:isolate; min-height: 48px; padding: 10px 18px; border-radius: 12px; font: 750 .95rem var(--ui-font); cursor: pointer; transition: transform .15s ease, box-shadow .15s ease; }
+.brand-button--primary { border: 1px solid #193d2d; color: #fffdf8; background: #193d2d; box-shadow: inset 0 1px 0 #ffffff3d; }
+.brand-button--secondary { border: 1px solid #b3a796; color: #203b30; background: #f7ead8; box-shadow: inset 0 1px 0 #fffdf6; }
+.brand-button:not(:disabled):active { transform: translateY(4px); }
+.brand-button:focus-visible,.brand-dialog:focus-visible { outline: 3px solid var(--brand-focus); outline-offset: 3px; }
+.brand-button:disabled { cursor: not-allowed; opacity: .55; box-shadow: none; }
+.brand-button::before { content:""; position:absolute; z-index:-1; inset:-1px; border-radius:inherit; transform:translateY(6px); background:#10291e; box-shadow:0 3px 8px #233b2d33; transition:transform .15s ease; }
+.brand-button--secondary::before { background:#c5b39b; box-shadow:0 3px 8px #5a493024; }
+.brand-button:not(:disabled):active::before { transform:translateY(2px); }
+.brand-button:disabled::before { display:none; }
+.brand-panel { border: 1px solid #d9cbb8; border-radius: 20px; padding: 24px; background: #f7efe3; box-shadow: 0 5px 0 #cdbfab, 0 7px 10px #493b2814; }
+.brand-panel--butter { background: var(--brand-butter); border-color:#d5b878; box-shadow:0 5px 0 #cfb17a, 0 7px 10px #493b2814; }
+.brand-panel--lavender { background:#e4d2e1; border-color:#c9b2c6; box-shadow:0 5px 0 #bea5ba, 0 7px 10px #493b2814; }
+.brand-score { display:inline-flex; flex-direction:column; padding:12px 16px; border-radius:13px; background:#f8f0e3; color:var(--brand-ink); }
+.brand-score span { font-size:.75rem; color:#43554a; }.brand-score strong { font:700 1.55rem var(--ui-font-display); }
+.brand-sticker { display:inline-flex; width:64px; height:64px; filter:drop-shadow(0 3px 1px #54423540); }.brand-sticker--small { width:32px;height:32px; }.brand-sticker svg {width:100%;height:100%;}
+.brand-dialog-overlay { position:fixed; inset:0; background:#17291fb3; z-index:20; }
+.brand-dialog { position:fixed; z-index:21; top:50%; left:50%; transform:translate(-50%,-50%); width:min(90vw,440px); border-radius:24px; border:1px solid #d9cbb8; padding:28px; background:#f8f2e8; box-shadow:0 8px 0 #b7aa96,0 16px 35px #17291f44; }
+.brand-dialog-title { font:700 1.7rem var(--ui-font-display); margin:0 0 12px; }.brand-dialog-description { color:#394b43; line-height:1.55; margin:0 0 22px; }
+@media(prefers-reduced-motion:reduce) { .brand-button { transition:none; } }
+
+
+
+@media(prefers-reduced-motion:reduce) { .brand-button::before { transition:none; } }
+/* Keep the face above its matching rounded depth layer. */
+.brand-button--primary,.brand-button--secondary { background: transparent; box-shadow: none; }
+.brand-button::before { z-index: -2; }
+.brand-button::after { content: ''; position: absolute; inset: -1px; z-index: -1; border-radius: inherit; background: #193d2d; box-shadow: inset 0 1px 0 #ffffff3d; }
+.brand-button--secondary::after { background: #f7ead8; box-shadow: inset 0 1px 0 #fffdf6; }

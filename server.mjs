@@ -5,8 +5,8 @@ import {createLab} from './core.mjs';
 
 const shellOrigin = 'http://127.0.0.1:4173';
 const lab = createLab();
-const mime = {'.html':'text/html', '.js':'text/javascript', '.mjs':'text/javascript', '.css':'text/css'};
-const playerPolicy = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors " + shellOrigin;
+const mime = {'.html':'text/html', '.js':'text/javascript', '.mjs':'text/javascript', '.css':'text/css', '.svg':'image/svg+xml'};
+const playerPolicy = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors " + shellOrigin;
 
 function serveFiles(root, port) {
   const base = resolve(root);
