@@ -1,0 +1,8 @@
+{
+  "title": "Moon Muffin",
+  "pointsPerHit": 200,
+  "art": {
+    "mark": "🧁",
+    "color": "#bdb7e4"
+  }
+}

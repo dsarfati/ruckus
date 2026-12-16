@@ -1,26 +1,38 @@
 {
-  "name": "ruckus-prototype",
+  "name": "ruckus-lab",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
   "scripts": {
-    "build": "tsc --noEmit && vite build",
-    "start": "npm run build && node server.mjs",
-    "test": "node --test test/*.test.mjs",
+    "build": "tsc --noEmit && vite build shell --outDir ../dist --emptyOutDir",
+    "dev": "node --watch server/start.mjs --dev",
+    "start": "npm run build && node server/start.mjs",
+    "ports": "node server/start.mjs --ports",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "publish:demo": "node scripts/publish-demo.mjs",
+    "check": "npm test && npm run game:check && npm run build",
+    "smoke": "node scripts/smoke.mjs",
+    "serve": "node server/start.mjs",
+    "game:new": "node scripts/new-game.mjs",
+    "game:check": "node scripts/check-games.mjs",
     "brand:tokens": "node scripts/generate-brand-tokens.mjs",
-    "prebuild": "npm run brand:tokens",
     "brand:dev": "vite --host 127.0.0.1 --port 49328 --strictPort"
   },
   "dependencies": {
-    "@radix-ui/react-dialog": "^1.3.3",
-    "@tailwindcss/vite": "^4.3.5",
     "phaser": "3.90.0",
     "react": "19.2.0",
     "react-dom": "19.2.0",
+    "@radix-ui/react-dialog": "^1.3.3",
+    "@tailwindcss/vite": "^4.3.5",
     "tailwindcss": "^4.3.5"
   },
   "devDependencies": {
-    "@types/react": "^19.2.0",
-    "@types/react-dom": "^19.2.0",
+    "@types/react": "19.2.7",
+    "@types/react-dom": "19.2.3",
+    "@vitejs/plugin-react": "5.1.1",
     "typescript": "5.9.3",
     "vite": "^7.3.8"
   }

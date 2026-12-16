@@ -1,0 +1,8 @@
+{
+  "title": "Puddle Puck",
+  "pointsPerHit": 140,
+  "art": {
+    "mark": "🏒",
+    "color": "#a8d6e1"
+  }
+}

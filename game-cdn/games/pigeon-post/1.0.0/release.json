@@ -1,0 +1,8 @@
+{
+  "title": "Pigeon Post",
+  "pointsPerHit": 100,
+  "art": {
+    "mark": "🐦",
+    "color": "#b8ccdc"
+  }
+}

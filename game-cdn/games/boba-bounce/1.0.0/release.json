@@ -1,0 +1,8 @@
+{
+  "title": "Boba Bounce",
+  "pointsPerHit": 150,
+  "art": {
+    "mark": "🧋",
+    "color": "#e2c2a2"
+  }
+}

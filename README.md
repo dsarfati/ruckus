@@ -1,39 +1,111 @@
-# Ruckus browser prototype
+# Ruckus Arcade lab
 
-Ruckus is a daily social arcade. This lab proves two things: a React shell can load independently published Phaser scenes without rebuilding, and a guest can submit a ranked score to a REST API. It implements GitHub issues #1 and #2.
+A React/TypeScript shell lists games and loads a pinned Phaser scene in a sandboxed iframe on a separate origin. The API picks the daily edition and keeps ranked attempts and scores in memory. The CDN serves the player, a shared Phaser build, and independently versioned scenes.
 
-## Run it
+Play opens its own view and fills the app viewport. The shell owns **Back to arcade**, browser Back, Escape, and returning to results. Games can call `bridge.requestExit()` to ask the shell to leave using the same path. The API still counts an exit after a ranked reservation as a spent attempt.
 
-Use Node 22.12 or newer. Run `npm ci` once, then `npm start` builds and runs all three services. Open [Ruckus](http://127.0.0.1:4173) in a browser. Run `npm test` for the catalog, lab selection, ranking, validation, reset and scene tests.
+## Start the lab
 
-| Service | Address | Role |
-| --- | --- | --- |
-| React shell | http://127.0.0.1:4173 | Today, ranked play, practice, results, leaderboard |
-| Node API | http://127.0.0.1:4174 | Catalog, edition, guest attempt and score state |
-| Simulated CDN | http://127.0.0.1:4175 | Player, pinned Phaser package, shared scene helper and independent game modules |
+Use Node 22.12 or later.
 
-1. Play ranked. Tap the circle or focus the game canvas and press Space. The scene completes on the fifth hit, or select **Finish early** (Enter).
-2. Check the accepted score, number of remaining slots and leaderboard. A lower score leaves your previous best on the board.
-3. Check **Simulate scene download failure**, then play again. The CDN returns 503 for that run's scene request. The trace ends with disposal and the remaining count stays the same. Uncheck the control and start a game, then choose **Exit game**. The reserved slot stays spent.
-4. Use **Change today’s game** to create a fresh lab edition, then reload the shell. Today shows the selected release. Play Blue Room and Green Room to see their backgrounds and different points per hit.
-5. Use **Practice** to play any release or a previous lab edition. The score appears locally and the ranked balance and leaderboard stay the same.
+```sh
+npm ci
+npm run dev
+```
 
-## Distribution and score contract
+Open the printed **Shell** URL in Codex’s built-in browser. `npm run dev` starts the three services and applies React and CSS edits to the open shell via Vite Fast Refresh. Browser navigation and game delivery still use the same origins across restarts. Changes to server modules restart the services. A server restart clears lab selections, attempts, and scores. Run `npm start` to build and launch all three services without development watchers. Use `npm run serve` to reuse an existing build.
 
-The shell bundle contains React and the Ruckus UI. It reads the game catalog and current edition from the API. The sandboxed player is served from a separately configured origin and only mounts when the user starts a game. The player loads the pinned Phaser script and dynamically imports the chosen scene. Each scene imports a shared Phaser scene helper.
+```sh
+npm run ports
+npm run check
+npm run smoke
+```
 
-The bridge checks the sending window, origin, version, unique channel and expected phase. Its trace shows `PLAYER_READY → INIT → DOWNLOAD → LOADED → READY → ATTEMPT_RESERVED → START → COMPLETE → SCORE_ACCEPTED → DISPOSE → DISPOSED`. The reservation and score events come from the shell after API responses. The frame receives release metadata and game commands. Guest identifiers and attempt IDs stay in the shell. The frame has no network fetch permission under its CSP, and the API accepts shell-origin browser requests.
+`check` runs the automated tests and builds the shell. Run `smoke` in a second terminal while the lab is up. It exercises the live HTTP services and adds one disposable guest score to the current in-memory leaderboard.
 
-The API binds each reservation to a server-selected edition, guest and idempotency key. It permits three reservations per guest per edition and retains the best accepted score. Completion independently calculates hits multiplied by the release's points per hit and enforces at most five hits and a bounded request body. Practice skips the mutation endpoints. Daily editions reset at 2 a.m. Pacific, with a 3 a.m. local reset when 2 a.m. is skipped in spring. The lab selector replaces the current edition and opens a fresh set of slots.
+## Worktrees and ports
 
-## Add a room
+The launcher hashes the checkout’s canonical path and assigns three consecutive loopback ports from a pool of 10,000 slots. The same path gets the same endpoints across restarts. Different worktrees usually get different slots. An occupied port stops startup with an error so the URL never silently changes. Override a conflicting slot with `RUCKUS_BASE_PORT=4173 npm run dev` or set `RUCKUS_SHELL_PORT`, `RUCKUS_API_PORT`, and `RUCKUS_CDN_PORT` individually. Pass the same overrides to `ports` and `smoke`.
 
-1. Create `cdn/games/<id>/<version>/game.mjs`. Copy a room's module shape, export its background and a `createScene(Phaser, complete, ready)` factory. The shared helper calls `ready()` after creating inputs and `complete(score, hits)` once.
-2. Register the pinned scene URL and points in the API catalog in `core.mjs`. Keep the game and validator points in sync. Serve the release files on the CDN origin.
-3. Restart the API and CDN services to pick up the catalog change. An existing shell build discovers the new release on reload. A new validator is required for mechanics beyond the Hello World hit rule.
+Browser URLs are injected when the servers run. If you already have private forwarding or a reverse proxy, set `RUCKUS_SHELL_ORIGIN`, `RUCKUS_API_ORIGIN`, and `RUCKUS_CDN_ORIGIN` to the three distinct browser-visible origins, all with the same scheme. Use `RUCKUS_HOST` if the forwarding service needs the process to bind to a particular interface. Lab edition switching is available only with the default loopback binding and loopback origins. Set `RUCKUS_DEV_SELECT=0` to disable it on loopback as well.
 
-The first three releases share Phaser 3.90.0 and the Ruckus scene helper at 1.0.0. The local CDN caches the pinned Phaser runtime and revalidates scene modules to support iteration.
+## Lab controls and logs
 
-## Prototype boundaries
+Append `?lab=1` to the loopback shell URL to show the edition switcher. Run `RUCKUS_TRACE=1 npm run dev` to print player and API events as JSON lines in the terminal. Logging is opt-in and available on loopback only. For the edition manifest, request `/api/today` on the printed API origin.
 
-The lab has in-memory state, a browser-local guest ID and simple hit-count evidence. Restarting loses attempts, standings and lab history. Deploying ranked play requires persistent transactions, verified identity, deterministic game-specific replay validation and abuse monitoring. The browser iframe establishes the web distribution path. Native isolation, download and cache measurements, and store approval are tracked in issue #3. Product rules beyond the lab are tracked in issue #4.
+Fast Refresh uses a WebSocket on the shell port for development edits. A remote development proxy must forward upgrades on that origin. Use `npm start` to verify the production bundle and cold and warm transfers.
+
+## Preview sample data
+
+Start a separate lab with a seeded dataset:
+
+```sh
+RUCKUS_DATASET=sample RUCKUS_BASE_PORT=33672 npm run dev
+```
+
+Open the printed shell URL in Codex’s built-in browser. The API seeds ten days of calendar results and an example leaderboard. Your current edition starts with all three attempts available. Ranked play works through the usual API and updates only that server’s in-memory data. The default dataset is `live`. Choose a free port range if running both servers side by side. Use `?lab=1` on either local instance to select a published placeholder as today’s edition.
+
+## Verify in the built-in browser
+
+For a second game type, select **Puddle Puck · v2.0.0** with the lab selector. The current moves the puck one lane in the displayed direction. Tap an aim pad or focus the canvas and press 1, 2, or 3. Six shots end the run automatically. A clean goal scores 180, an adjacent landing scores 60, and a miss scores zero.
+
+See the [Phaser game standards](docs/phaser-standards.md) for the rendering contract, diagnostic measurements, and release checklist.
+
+1. Open the shell with `?lab=1`. Confirm that it shows today’s challenge and that the lab selector lists the published releases. The `/api/today` response contains the pinned URLs, versions, rules, and edition timestamps.
+2. In the browser’s network view, check that the initial shell makes no requests to the game origin. Set **Lab edition** to Red Room, start ranked play, and tap the circle twice. Select **Finish game**. The shell should show 200 points, 1 of 3 attempts used, and a leaderboard entry for your guest. With `RUCKUS_TRACE=1`, the terminal log should show `READY → POST /api/attempts → START → COMPLETE → POST .../complete → DISPOSED`.
+3. Play Red Room again and finish after one hit. The leaderboard should keep 200. Start a third run and use **Back to arcade** or Escape. The slot is consumed, and the daily card replaces **Let’s play** with a summary showing both scores, the best score, and the exited attempt. Inspect the browser to confirm that the closed player has no iframe left.
+4. Select Blue Room, reload the page, and confirm the game and fresh attempt count. Its blue canvas awards 150 points per hit. Select Green Room and score five hits for 1,000 points on the green canvas. Confirm that past results appear in **Your play calendar**.
+5. On a fresh cache, play a release and check that only its scene and shared dependencies load. Repeat the same release with caching enabled. The terminal log shows compressed resource payload bytes and total transferred bytes (including headers), with zero transferred bytes for cached entries when the browser reports them. This uses the browser’s Resource Timing API.
+6. To verify a failed download, choose a release and click **Test failed download** in the local lab controls, then try ranked play. The missing module should produce an error, with **0 of 3 attempts used**. Click **Set as today** to restore the selected release and retry.
+
+## Create and test a game
+
+Start with a playable tap-game release:
+
+```sh
+npm run game:new -- comet-catch "Comet Catch"
+npm run dev
+```
+
+Open the printed shell URL in Codex’s built-in browser with `?lab=1`, choose **Comet Catch · v1.0.0** under Lab edition, and select **Set as today**. Start a ranked game, interact with the scene, finish it, and verify the score and attempts. The selector and scores are local to this lab process; restarting resets the selection and in-memory data.
+
+Edit `game-cdn/games/comet-catch/1.0.0/game.mjs` and `release.json` while developing. Exit and relaunch the game to load edits. The development server sends game assets with `no-store` so browser caches do not hide changes; the built server retains production-like immutable caching. Never change a published version: create a new version for each release.
+
+The starter uses the shared tap scene and its existing server scoring rule: up to five ordered hits, with `pointsPerHit` in the descriptor. For a different game, replace `createScene` and implement a bounded evidence format and server-side validation in `server/scoring.mjs` (see Puddle Puck for an example). The player owns Phaser, lifecycle, and API messaging; scenes communicate through the bridge. Follow [Phaser game standards](docs/phaser-standards.md) for the full contract and browser checks.
+
+Run `npm run game:check` to validate release metadata, module imports, release IDs, and scene exports. It is also part of `npm run check`. This is a structural check; playtesting and game-specific scoring tests are still required. A new release is available in the lab selector but does not automatically enter the daily rotation.
+
+## Publish a game while the shell is running
+
+```sh
+npm run build
+shasum -a 256 dist/index.html dist/assets/*
+npm run publish:demo
+shasum -a 256 dist/index.html dist/assets/*
+```
+
+Reload the shell with `?lab=1`. Gold Room now appears in the edition selector and awards 250 points per hit when selected. The shell hashes should match. To remove the demo, pick a different lab edition, then run `npm run publish:demo -- --remove`.
+
+For another release, add `game-cdn/games/<game-id>/<version>/release.json` with `title`, `pointsPerHit`, and optional `art` with a `mark` and a hex `color`, plus `game.mjs` exporting `releaseId` (for example, `my-room@1.0.0`) and `createScene(Phaser, bridge, rules)`. Versioned assets can live under that release’s `assets/` directory. Publish the directory as a unit and increment the version for subsequent changes. The lab catalog reads release descriptors from disk. Its fixed daily rotation pins the ten sample releases, and the lab selector can pick any published version.
+
+## Today’s game manifest
+
+`GET /api/today` is the authoritative manifest for the current edition. It returns the pinned release ID, rules, and versioned game and engine URLs. The response is `no-store`, and the shell requests it again before launching. If the edition or game URL changed while the page was open, the shell shows the new challenge and asks the player to start again. A stale reservation is rejected by the API.
+
+Game and engine URLs are immutable and cached for a year. To replace a game, publish a new release version and switch the edition to it; never replace bytes at an existing versioned URL. Keep older releases available. In the local lab, use the edition selector to switch immediately; switching closes the previous lab edition, so in-progress ranked completions for it are rejected. The lab selector is disabled for non-loopback deployments. A durable, authenticated production switch and persistent edition history remain deployment work.
+
+## Deployment planning
+
+See [deployment strategy](docs/deployment.md) for the proposed service boundaries, production prerequisites, and release gates. GitHub Actions runs the checks and a live HTTP smoke test on pushes and pull requests.
+
+## Codex Cloud
+
+Once the code is on a GitHub branch available to your Cloud environment, choose the Ruckus repository with **Work in → Cloud**. For a reusable environment, use Node 22.12+ and `npm ci` as the install command. Have the start skill run `npm run dev`, read the printed shell URL, and verify startup with `npm run smoke` in another terminal. `npm run check` works without a running lab or browser. Installation needs npm registry access. Gameplay runs entirely through the three local services after setup, with no Phaser CDN account or application secrets.
+
+Use the cloud browser when it is available to the task and can reach the three service origins. Opening a browser on another device requires an environment that supplies private forwarding for all three origins, paired with the overrides above. See the [Codex Cloud environments guide](https://learn.chatgpt.com/docs/environments/cloud-environments).
+
+## Score rules
+
+The daily edition resets at 02:00 Pacific, or 03:00 when spring daylight saving time skips 02:00. The API uses UTC instants for opening and closing. A ranked slot is reserved once the player reports `READY`, before the shell sends `START`. Exiting after reservation spends the slot. Retrying the same reservation or completion returns the original result. The leaderboard counts the best accepted completion per guest and edition.
+
+The prototype recomputes scores from each game’s bounded evidence: ordered hits for the tap rooms and six lane choices for Puddle Puck. The browser supplies the evidence and guest ID, so production ranking requires authentication, real game validation, and persistent storage.
