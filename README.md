@@ -8,6 +8,21 @@ Play opens its own view and fills the app viewport. The shell owns **Back to arc
 
 Use Node 22.12 or later.
 
+## iOS shell preview
+
+The Xcode project is `ios/App/App.xcodeproj`. Install dependencies and regenerate its bundled web assets before opening it:
+
+```sh
+npm ci
+npm run ios:sync
+```
+
+Open the project in Xcode, install an iOS Simulator runtime if needed, choose an iPhone simulator, and press Run. For a physical iPhone, select your own signing team and a unique bundle identifier in Signing & Capabilities. The generated Capacitor configuration and web bundle are ignored by Git, so run `ios:sync` after a fresh checkout and after shell changes.
+
+This initial build shows a locally bundled shell preview only. Gameplay, the native game WebView, API connection, and native lifecycle/security testing are not implemented. It is not an App Store submission build. See [the native spike](docs/native-player-spike.md).
+
+## Start the browser lab
+
 ```sh
 npm ci
 npm run dev
