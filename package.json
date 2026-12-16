@@ -11,6 +11,7 @@
     "dev": "node --watch server/start.mjs --dev",
     "start": "npm run build && node server/start.mjs",
     "ports": "node server/start.mjs --ports",
+    "ios:sync": "npm run build && cap sync ios",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "publish:demo": "node scripts/publish-demo.mjs",
     "check": "npm test && npm run game:check && npm run build",
@@ -22,6 +23,8 @@
     "brand:dev": "vite --host 127.0.0.1 --port 49328 --strictPort"
   },
   "dependencies": {
+    "@capacitor/core": "^9.1.0",
+    "@capacitor/ios": "^9.1.0",
     "phaser": "3.90.0",
     "react": "19.2.0",
     "react-dom": "19.2.0",
@@ -30,6 +33,7 @@
     "tailwindcss": "^4.3.5"
   },
   "devDependencies": {
+    "@capacitor/cli": "^9.1.0",
     "@types/react": "19.2.7",
     "@types/react-dom": "19.2.3",
     "@vitejs/plugin-react": "5.1.1",

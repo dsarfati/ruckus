@@ -44,3 +44,4 @@
 .attempt-scores strong { font-size: clamp(.87rem, 2.3vw, 1.15rem); overflow-wrap: anywhere; }
 .attempt-scores .attempt-best { background: #e8f0df; border-color: #b9cda9; }
 .best-label { font-size: .72rem; font-weight: 750; color: var(--green); }
+.native-preview { padding: max(32px, env(safe-area-inset-top)) 24px 24px; max-width: 40rem; margin: auto; }
